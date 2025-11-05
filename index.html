@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flashcards BPMN - Estudo Interativo</title>
+    <link rel="shortcut icon" href="icon-title2.png" type="image/x-icon">
+    <!-- Carrega o Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Carrega a fonte Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* Estilos para a cena 3D e o card */
+        .card-scene {
+            perspective: 1000px; /* Cria o efeito de profundidade 3D */
+        }
+
+        .flashcard {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d; /* Permite que os filhos sejam posicionados em 3D */
+            transition: transform 0.6s; /* Duração da animação de virar */
+        }
+
+        .flashcard.is-flipped {
+            transform: rotateY(180deg); /* Gira o card em 180 graus */
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden; /* Oculta o lado de trás do elemento (Safari) */
+            backface-visibility: hidden; /* Oculta o lado de trás do elemento */
+            
+            /* Estilização interna do card (flex para centralizar) */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem; /* p-6 */
+            border-radius: 0.5rem; /* rounded-lg */
+            border: 1px solid #e2e8f0; /* border-slate-200 */
+            background-color: white;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); /* shadow-md */
+        }
+
+        /* O lado de trás do card começa pré-rotacionado */
+        .card-face-back {
+            transform: rotateY(180deg);
+        }
+    </style>
+</head>
+<body class="bg-slate-100 flex items-center justify-center min-h-screen p-4">
+
+    <!-- Container principal da aplicação -->
+    <main class="w-full max-w-xl bg-white rounded-xl shadow-2xl p-6 sm:p-8">
+        
+        <!-- Header: Título e Progresso -->
+        <header class="flex flex-col sm:flex-row justify-between sm:items-center mb-6">
+            <h1 class="text-2xl font-bold text-blue-700">
+                Flashcards BPMN
+            </h1>
+            <p id="progress-indicator" class="text-slate-600 font-medium text-sm sm:text-base mt-1 sm:mt-0">
+                Carregando...
+            </p>
+        </header>
+
+        <!-- Área do Card (Cena 3D) -->
+        <div class="card-scene w-full h-72 sm:h-80 mb-6">
+            <div id="flashcard" class="flashcard cursor-pointer">
+                <!-- Frente do Card -->
+                <div class="card-face card-face-front">
+                    <p id="card-front-content" class="text-center text-xl sm:text-2xl font-semibold text-slate-800">
+                        <!-- Conteúdo da Frente -->
+                    </p>
+                </div>
+                <!-- Verso do Card -->
+                <div class="card-face card-face-back">
+                    <p id="card-back-content" class="text-center text-base sm:text-lg text-slate-700 leading-relaxed">
+                        <!-- Conteúdo do Verso -->
+                    </p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Instrução -->
+        <p class="text-center text-sm text-slate-500 mb-6">
+            Clique no card para virar. Use as setas (← →) ou os botões para navegar.
+        </p>
+
+        <!-- Controles de Navegação -->
+        <nav class="flex justify-between items-center">
+            <button id="prev-button" class="bg-slate-300 hover:bg-slate-400 text-slate-800 font-bold py-2 px-6 rounded-lg transition duration-200 disabled:opacity-50 disabled:cursor-not-allowed">
+                (←) Anterior
+            </button>
+            
+            <!-- Botão de Embaralhar Adicionado -->
+            <button id="shuffle-button" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 sm:px-6 rounded-lg transition duration-200 text-sm sm:text-base">
+                Embaralhar
+            </button>
+
+            <button id="next-button" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-6 rounded-lg transition duration-200 disabled:opacity-50 disabled:cursor-not-allowed">
+                Próxima (→)
+            </button>
+        </nav>
+
+    </main>
+
+    <script>
+        // --- DADOS DOS FLASHCARDS ---
+        // Os 50 flashcards que geramos são colocados aqui
+        const flashcardData = [
+            { "front": {"text": "BPM (Business Process Management)", "language": "pt-BR"}, "back": {"text": "Uma disciplina gerencial focada em otimizar, modelar, executar e monitorar processos de negócio.", "language": "pt-BR"} },
+            { "front": {"text": "BPMN (Business Process Model and Notation)", "language": "pt-BR"}, "back": {"text": "A notação padrão global para a modelagem de processos de negócio, mantida pela OMG.", "language": "pt-BR"} },
+            { "front": {"text": "Principal objetivo do BPMN", "language": "pt-BR"}, "back": {"text": "Ser uma \"ponte\" de comunicação padronizada entre a área de negócio e a área de TI.", "language": "pt-BR"} },
+            { "front": {"text": "4 Categorias de Elementos BPMN", "language": "pt-BR"}, "back": {"text": "Objetos de Fluxo, Objetos de Conexão, Swimlanes e Artefatos.", "language": "pt-BR"} },
+            { "front": {"text": "Objetos de Fluxo (Flow Objects)", "language": "pt-BR"}, "back": {"text": "Eventos (círculos), Atividades (retângulos arredondados) e Gateways (losangos).", "language": "pt-BR"} },
+            { "front": {"text": "Objetos de Conexão (Connecting Objects)", "language": "pt-BR"}, "back": {"text": "Fluxo de Sequência, Fluxo de Mensagem e Associação.", "language": "pt-BR"} },
+            { "front": {"text": "Swimlanes", "language": "pt-BR"}, "back": {"text": "Pool (Piscina) e Lane (Raia).", "language": "pt-BR"} },
+            { "front": {"text": "Artefatos (Artifacts)", "language": "pt-BR"}, "back": {"text": "Objeto de Dados, Grupo e Anotação.", "language": "pt-BR"} },
+            { "front": {"text": "Símbolo: Evento de Início", "language": "pt-BR"}, "back": {"text": "Círculo com linha fina.", "language": "pt-BR"} },
+            { "front": {"text": "Símbolo: Evento Intermediário", "language": "pt-BR"}, "back": {"text": "Círculo com linha dupla.", "language": "pt-BR"} },
+            { "front": {"text": "Símbolo: Evento de Fim", "language": "pt-BR"}, "back": {"text": "Círculo com linha grossa.", "language": "pt-BR"} },
+            { "front": {"text": "Tarefa (Task)", "language": "pt-BR"}, "back": {"text": "Uma unidade atômica de trabalho que não pode ser decomposta no diagrama.", "language": "pt-BR"} },
+            { "front": {"text": "Símbolo: Sub-processo", "language": "pt-BR"}, "back": {"text": "Retângulo arredondado com um sinal de \"+\" na base.", "language": "pt-BR"} },
+            { "front": {"text": "Gateway Exclusivo (XOR)", "language": "pt-BR"}, "back": {"text": "Ativa apenas UM caminho de saída (baseado em condição). Na junção, espera apenas UM caminho de entrada.", "language": "pt-BR"} },
+            { "front": {"text": "Gateway Paralelo (AND)", "language": "pt-BR"}, "back": {"text": "Ativa TODOS os caminhos de saída. Na junção, espera que TODOS os caminhos de entrada cheguem.", "language": "pt-BR"} },
+            { "front": {"text": "Gateway Inclusivo (OR)", "language": "pt-BR"}, "back": {"text": "Ativa UM OU MAIS caminhos de saída (baseado em condições). Na junção, espera TODOS os caminhos que foram ativados.", "language": "pt-BR"} },
+            { "front": {"text": "Gateway Baseado em Eventos", "language": "pt-BR"}, "back": {"text": "A decisão é baseada em qual evento ocorre primeiro.", "language": "pt-BR"} },
+            { "front": {"text": "Fluxo de Sequência (Sequence Flow)", "language": "pt-BR"}, "back": {"text": "Linha contínua (➔). Mostra a ordem das atividades DENTRO de um mesmo Pool. Não pode cruzar Pools.", "language": "pt-BR"} },
+            { "front": {"text": "Fluxo de Mensagem (Message Flow)", "language": "pt-BR"}, "back": {"text": "Linha tracejada (○---►). Mostra a comunicação ENTRE dois Pools (participantes) diferentes.", "language": "pt-BR"} },
+            { "front": {"text": "Associação (Association)", "language": "pt-BR"}, "back": {"text": "Linha pontilhada (· · · · ►). Liga Artefatos (ex: Objeto de Dados) a outros elementos.", "language": "pt-BR"} },
+            { "front": {"text": "Pool (Piscina)", "language": "pt-BR"}, "back": {"text": "Representa um participante ou entidade de negócio (ex: \"Empresa\", \"Cliente\"). Contém um processo inteiro.", "language": "pt-BR"} },
+            { "front": {"text": "Lane (Raia)", "language": "pt-BR"}, "back": {"text": "Uma subdivisão DENTRO de um Pool, usada para organizar por papel ou setor (ex: \"Financeiro\", \"Vendas\").", "language": "pt-BR"} },
+            { "front": {"text": "Regra: Cruzamento de Fluxo de Sequência", "language": "pt-BR"}, "back": {"text": "Pode cruzar Lanes (dentro do mesmo Pool), mas NUNCA pode cruzar Pools.", "language": "pt-BR"} },
+            { "front": {"text": "Objeto de Dados (Data Object)", "language": "pt-BR"}, "back": {"text": "Símbolo de \"folha de papel\". Mostra dados usados ou produzidos por atividades (ex: \"Nota Fiscal\").", "language": "pt-BR"} },
+            { "front": {"text": "Diagrama de Colaboração", "language": "pt-BR"}, "back": {"text": "Mostra a interação (troca de mensagens) entre dois ou mais participantes (Pools).", "language": "pt-BR"} },
+            { "front": {"text": "Ciclo de Vida do BPM", "language": "pt-BR"}, "back": {"text": "Modelagem (AS-IS), Análise, Desenho (TO-BE), Implantação, Monitoramento e Refinamento.", "language": "pt-BR"} },
+            { "front": {"text": "Gatilho de Evento: Mensagem", "language": "pt-BR"}, "back": {"text": "Representado por um ícone de 'envelope' dentro do círculo.", "language": "pt-BR"} },
+            { "front": {"text": "Gatilho de Evento: Timer", "language": "pt-BR"}, "back": {"text": "Representado por um ícone de 'relógio' dentro do círculo.", "language": "pt-BR"} },
+            { "front": {"text": "Gatilho de Evento: Erro", "language": "pt-BR"}, "back": {"text": "Representado por um ícone de 'raio' (N) dentro do círculo. Usado para tratar exceções.", "language": "pt-BR"} },
+            { "front": {"text": "Gatilho de Evento: Sinal", "language": "pt-BR"}, "back": {"text": "Representado por um ícone de 'triângulo' dentro do círculo. Usado para 'broadcast' (comunicação 1-para-N).", "language": "pt-BR"} },
+            { "front": {"text": "Evento Intermediário: Captura (Catching)", "language": "pt-BR"}, "back": {"text": "O processo espera ATÉ que o evento ocorra (ex: esperar um timer, esperar uma mensagem). O ícone é 'vazio' (não preenchido).", "language": "pt-BR"} },
+            { "front": {"text": "Evento Intermediário: Lançamento (Throwing)", "language": "pt-BR"}, "back": {"text": "O processo DISPARA o evento (ex: enviar uma mensagem, lançar um sinal). O ícone é 'cheio' (preenchido/preto).", "language": "pt-BR"} },
+            { "front": {"text": "Evento de Fim: Término", "language": "pt-BR"}, "back": {"text": "Representado por um círculo com um 'ponto' preto no centro. Força a finalização imediata de todo o processo.", "language": "pt-BR"} },
+            { "front": {"text": "Tarefa de Usuário (User Task)", "language": "pt-BR"}, "back": {"text": "Uma tarefa executada por um humano com o auxílio de um sistema de software (ícone: pessoa).", "language": "pt-BR"} },
+            { "front": {"text": "Tarefa de Serviço (Service Task)", "language": "pt-BR"}, "back": {"text": "Uma tarefa executada automaticamente por um sistema ou serviço web (ícone: engrenagens).", "language": "pt-BR"} },
+            { "front": {"text": "Tarefa de Script (Script Task)", "language": "pt-BR"}, "back": {"text": "Uma tarefa executada automaticamente pelo motor de processos (BPMS) (ícone: folha de script).", "language": "pt-BR"} },
+            { "front": {"text": "Tarefa de Manual (Manual Task)", "language": "pt-BR"}, "back": {"text": "Uma tarefa executada por um humano sem qualquer auxílio de software (ícone: mão).", "language": "pt-BR"} },
+            { "front": {"text": "Símbolo: Gateway Exclusivo (XOR)", "language": "pt-BR"}, "back": {"text": "Losango vazio ou com um 'X' dentro.", "language": "pt-BR"} },
+            { "front": {"text": "Símbolo: Gateway Paralelo (AND)", "language": "pt-BR"}, "back": {"text": "Losango com um '+' dentro.", "language": "pt-BR"} },
+            { "front": {"text": "Símbolo: Gateway Inclusivo (OR)", "language": "pt-BR"}, "back": {"text": "Losango com um 'O' (círculo) dentro.", "language": "pt-BR"} },
+            { "front": {"text": "Fluxo de Sequência Condicional", "language": "pt-BR"}, "back": {"text": "Um fluxo que só é ativado se uma condição for verdadeira. Marcado com um 'losango' no início da linha.", "language": "pt-BR"} },
+            { "front": {"text": "Pool \"Caixa-Preta\" (Black Box)", "language": "pt-BR"}, "back": {"text": "Um Pool vazio que representa um participante externo. Vemos as mensagens trocadas, mas não seu processo interno.", "language": "pt-BR"} },
+            { "front": {"text": "Orquestração (Processo)", "language": "pt-BR"}, "back": {"text": "O fluxo de trabalho detalhado (atividades, gateways, eventos) DENTRO de um único Pool.", "language": "pt-BR"} },
+            { "front": {"text": "Diagrama de Processo (Foco)", "language": "pt-BR"}, "back": {"text": "Foco na Orquestração (fluxo interno) de um único participante (um Pool).", "language": "pt-BR"} },
+            { "front": {"text": "Diagrama de Coreografia (Foco)", "language": "pt-BR"}, "back": {"text": "Foca na sequência das interações (troca de mensagens), sem mostrar quem executa (sem Pools ou Lanes).", "language": "pt-BR"} },
+            { "front": {"text": "Diagrama de Conversação (Foco)", "language": "pt-BR"}, "back": {"text": "Um diagrama de altoível que mostra as trocas de mensagens (conversas) entre participantes (Pools).", "language": "pt-BR"} },
+            { "front": {"text": "BPMS (Business Process Management Suite)", "language": "pt-BR"}, "back": {"text": "Um sistema de software (suíte) para automação de processos (modelar, executar, monitorar).", "language": "pt-BR"} },
+            { "front": {"text": "OMG (Object Management Group)", "language": "pt-BR"}, "back": {"text": "O consórcio internacional que padroniza e mantém o BPMN, UML, etc.", "language": "pt-BR"} },
+            { "front": {"text": "BPM CBOK (Corpo Comum de Conhecimento)", "language": "pt-BR"}, "back": {"text": "O guia de melhores práticas e corpo de conhecimento da disciplina de BPM, publicado pela ABPMP.", "language": "pt-BR"} },
+            { "front": {"text": "Artefato: Anotação (Annotation)", "language": "pt-BR"}, "back": {"text": "Um comentário de texto (post-it) para explicar partes do diagrama. Ligado por uma Associação.", "language": "pt-BR"} }
+        ];
+
+        // --- FUNÇÃO DE EMBARALHAR ---
+        // Algoritmo Fisher-Yates
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]]; // ES6 swap
+            }
+        }
+
+        // --- LÓGICA DA APLICAÇÃO ---
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // Variáveis de estado
+            let currentCardIndex = 0;
+            let isFlipped = false;
+            const totalCards = flashcardData.length;
+
+            // Referências do DOM
+            const flashcard = document.getElementById('flashcard');
+            const cardFrontContent = document.getElementById('card-front-content');
+            const cardBackContent = document.getElementById('card-back-content');
+            const progressIndicator = document.getElementById('progress-indicator');
+            const prevButton = document.getElementById('prev-button');
+            const nextButton = document.getElementById('next-button');
+            const shuffleButton = document.getElementById('shuffle-button'); // Referência do novo botão
+
+            // Função para exibir o card atual
+            function showCard(index) {
+                // Pega o dado do card
+                const card = flashcardData[index];
+                
+                // Atualiza o conteúdo do DOM
+                cardFrontContent.textContent = card.front.text;
+                cardBackContent.textContent = card.back.text;
+                
+                // Atualiza o progresso
+                progressIndicator.textContent = `Card ${index + 1} / ${totalCards}`;
+
+                // Atualiza o estado dos botões
+                prevButton.disabled = (index === 0);
+                nextButton.disabled = (index === totalCards - 1);
+
+                // Reseta o estado "virado" ao trocar de card
+                if (isFlipped) {
+                    flashcard.classList.remove('is-flipped');
+                    isFlipped = false;
+                }
+            }
+
+            // Event Listener para virar o card
+            flashcard.addEventListener('click', () => {
+                isFlipped = !isFlipped;
+                flashcard.classList.toggle('is-flipped');
+            });
+
+            // Event Listener para o botão "Próxima"
+            nextButton.addEventListener('click', () => {
+                if (currentCardIndex < totalCards - 1) {
+                    currentCardIndex++;
+                    showCard(currentCardIndex);
+                }
+            });
+
+            // Event Listener para o botão "Anterior"
+            prevButton.addEventListener('click', () => {
+                if (currentCardIndex > 0) {
+                    currentCardIndex--;
+                    showCard(currentCardIndex);
+                }
+            });
+            
+            // Event Listener para o botão "Embaralhar"
+            shuffleButton.addEventListener('click', () => {
+                shuffleArray(flashcardData); // Embaralha os dados
+                currentCardIndex = 0;        // Reseta o índice
+                showCard(currentCardIndex);  // Mostra o (novo) primeiro card
+            });
+
+            // Event Listeners para navegação com teclado
+            document.addEventListener('keydown', (e) => {
+                // Seta para a direita
+                if (e.key === 'ArrowRight') {
+                    // Clica no botão "Próxima" (para reutilizar a lógica de "disabled")
+                    nextButton.click();
+                } 
+                // Seta para a esquerda
+                else if (e.key === 'ArrowLeft') {
+                    // Clica no botão "Anterior"
+                    prevButton.click();
+                }
+                // Barra de espaço para virar
+                else if (e.key === ' ' || e.key === 'Spacebar') {
+                    e.preventDefault(); // Impede a rolagem da página
+                    flashcard.click();
+                }
+            });
+
+            // --- INICIALIZAÇÃO ---
+            // Exibe o primeiro card ao carregar a página
+            showCard(currentCardIndex);
+        });
+    </script>
+</body>
+</html>
